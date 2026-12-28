@@ -16,6 +16,7 @@ class EncoderLayer(nn.Module):
         dropout: float = 0.1,
     ):
         super().__init__()
+
         self.attention = MultiHeadAttention(
             d_model=d_model,
             num_heads=num_heads,
@@ -26,9 +27,11 @@ class EncoderLayer(nn.Module):
             d_ff=d_ff,
         )
 
+        # Layer Normalization.
         self.norm1 = LayerNormalization(d_model)
         self.norm2 = LayerNormalization(d_model)
 
+        # Custom Dropout.
         self.dropout1 = Dropout(p=dropout)
         self.dropout2 = Dropout(p=dropout)
 
@@ -37,11 +40,19 @@ class EncoderLayer(nn.Module):
         x: torch.Tensor,
         mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        attention_output = self.attention(x, mask)
+
+        # Self-attention: Q, K and V all come from x.
+        attention_output = self.attention(
+            x,
+            x,
+            x,
+            mask,
+        )
 
         x = self.norm1(x + self.dropout1(attention_output))
 
         ff_output = self.feed_forward(x)
+
         x = self.norm2(x + self.dropout2(ff_output))
 
         return x

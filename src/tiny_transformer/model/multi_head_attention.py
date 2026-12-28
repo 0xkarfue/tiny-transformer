@@ -16,12 +16,13 @@ class MultiHeadAttention(nn.Module):
 
         self.d_k = d_model // num_heads
 
+        # Learnable projection matrices.
         self.query = nn.Parameter(torch.empty(d_model, d_model))
         self.key = nn.Parameter(torch.empty(d_model, d_model))
         self.value = nn.Parameter(torch.empty(d_model, d_model))
-
         self.output = nn.Parameter(torch.empty(d_model, d_model))
 
+        # Initialize projection matrices.
         nn.init.xavier_normal_(self.query)
         nn.init.xavier_normal_(self.key)
         nn.init.xavier_normal_(self.value)
@@ -40,24 +41,34 @@ class MultiHeadAttention(nn.Module):
         )
 
         x = x.transpose(1, 2)
+
         return x
 
     def forward(
         self,
-        x: torch.Tensor,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
         mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
 
-        query = x @ self.query
-        key = x @ self.key
-        value = x @ self.value
+        query = query @ self.query
+        key = key @ self.key
+        value = value @ self.value
 
+        # split each projection into multiple heads.
         query = self.split_heads(query)
         key = self.split_heads(key)
         value = self.split_heads(value)
 
-        attention_output: torch.Tensor = self.attention(query, key, value, mask)
+        attention_output: torch.Tensor = self.attention(
+            query,
+            key,
+            value,
+            mask,
+        )
 
+        # Combine all attention heads.
         attention_output = attention_output.transpose(1, 2)
 
         batch_size, seq_len, _, _ = attention_output.shape
@@ -68,7 +79,7 @@ class MultiHeadAttention(nn.Module):
             self.d_model,
         )
 
-        # Apply the final output projection.
+        # Final output projection.
         output = attention_output @ self.output
 
         return output
