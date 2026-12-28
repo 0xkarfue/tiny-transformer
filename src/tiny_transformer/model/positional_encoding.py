@@ -3,6 +3,8 @@ import math
 import torch
 from torch import nn
 
+from tiny_transformer.model.dropout import Dropout
+
 
 class PositionalEncoding(nn.Module):
     def __init__(
@@ -13,13 +15,10 @@ class PositionalEncoding(nn.Module):
     ):
         super().__init__()
 
-        self.d_model = d_model
         position = torch.arange(max_seq_len, dtype=torch.float32)
-
         position = position.unsqueeze(1)
 
         div_term = torch.arange(0, d_model, 2, dtype=torch.float32)
-
         div_term = torch.exp(div_term * (-math.log(10000.0) / d_model))
 
         pe = torch.zeros(max_seq_len, d_model)
@@ -29,16 +28,16 @@ class PositionalEncoding(nn.Module):
 
         self.register_buffer("pe", pe.unsqueeze(0))
 
-        self.dropout = nn.Dropout(p=dropout)
+        self.dropout = Dropout(p=dropout)
 
     def forward(self, embeddings: torch.Tensor) -> torch.Tensor:
         seq_len = embeddings.size(1)
 
         if seq_len > self.pe.size(1):
             raise ValueError(
-                f"Sequence length {seq_len} exceeds "
-                f"maximum supported length {self.pe.size(1)}."
+                f"Sequence length {seq_len} exceeds maximum length {self.pe.size(1)}"
             )
 
         embeddings = embeddings + self.pe[:, :seq_len, :]
+
         return self.dropout(embeddings)
